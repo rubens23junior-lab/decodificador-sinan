@@ -146,8 +146,12 @@ dic.colunas.forEach((col, i) => {
     (usoListas[col.lista] ??= []).push(col);
     return;
   }
-  for (const cat of categoriasDaColuna(dic, col)) {
-    const rotulo = col.tipo === 'idade' ? `1º dígito = unidade: ${cat.rotulo} (${cat.plural})` : cat.rotulo;
+  // Idade do SIM: além das unidades, os códigos especiais (por exemplo 999 = Ignorado).
+  const especiais = col.tipo === 'idade' ? (col.especiais ?? []).map((e) => ({ ...e, especial: true })) : [];
+  for (const cat of [...categoriasDaColuna(dic, col), ...especiais]) {
+    const rotulo = col.tipo !== 'idade' ? cat.rotulo
+      : cat.especial ? `Código especial (idade inteira): ${cat.rotulo}`
+        : `1º dígito = unidade: ${cat.rotulo} (${cat.plural})${cat.soma ? `, somando ${cat.soma} ao número` : ''}`;
     const codigos = cat.codigos.join(' / ');
     const fonte = nomeFonte(cat.fonte ?? col.fonte);
     const local = cat.local ?? col.local;

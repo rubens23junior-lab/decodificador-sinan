@@ -7,10 +7,27 @@ import { lerArquivo, detectarFormato } from './leitura/index.js';
 import { criarDecodificador, codigosDoAgravo, TIPO_CELULA } from './decodificacao/decodificador.js';
 import { criarPlanilhaEmFluxo, ESTILO } from './saida/xlsx.js';
 import { criarCsvEmFluxo } from './saida/csv.js';
+import { criarParquetEmFluxo } from './saida/parquet.js';
+import { criarColetor } from './saida/tipada.js';
+import { gravarDta } from './saida/dta.js';
+import { gravarRds } from './saida/rds.js';
 import { NOMES_TIPOS, NOMES_CALCULOS, categoriasDaColuna } from './dicionario/tipos.js';
 
 const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const MIME_CSV = 'text/csv';
+// Formatos com tipos, para análise em R, Python e Stata.
+const TIPOS_DE_ARQUIVO = {
+  parquet: 'application/vnd.apache.parquet',
+  dta: 'application/x-stata-dta',
+  rds: 'application/octet-stream',
+};
+const NOMES_SAIDA = {
+  xlsx: 'Planilha Excel (.xlsx)',
+  csv: 'CSV',
+  parquet: 'Parquet (.parquet), para R, Python e outros programas',
+  dta: 'Stata (.dta), que também abre no R e no Python',
+  rds: 'RDS (.rds), só para o R',
+};
 
 function dataIso(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -97,7 +114,7 @@ function escreverAbasDeApoio(planilha, { dic, tabelas, inconsistencias, resumo }
  * @param {any} p.dic dicionário do agravo
  * @param {Record<string, any>} p.tabelas tabelas de apoio, pelo id do dicionário
  * @param {object} [p.opcoes]
- * @param {'xlsx'|'csv'} [p.opcoes.saida] formato de saída (padrão xlsx)
+ * @param {'xlsx'|'csv'|'parquet'|'dta'|'rds'} [p.opcoes.saida] formato de saída (padrão xlsx)
  * @param {boolean} [p.opcoes.manterOriginais] (padrão: sim)
  * @param {boolean} [p.opcoes.cabecalhoOriginal] 2ª linha com o nome original (padrão: não)
  * @param {boolean} [p.opcoes.formatoAnalise] nomes do SINAN, idade_anos e CSV para R/Stata/Python (padrão: não)
@@ -114,17 +131,23 @@ function escreverAbasDeApoio(planilha, { dic, tabelas, inconsistencias, resumo }
  *   cada arquivo traz também o que o destino devolveu ao concluir
  */
 export function processar({ bytes, nomeArquivo, dic, tabelas, opcoes = {}, versaoFerramenta, agora = new Date(), aoProgresso, criarDestino = destinoEmMemoria }) {
-  const { saida = 'xlsx', manterOriginais = true, colunas = null, filtros = [], codificacao, formatoAnalise = false, incluirIdentificacao = false } = opcoes;
+  const { saida = 'xlsx', manterOriginais = true, colunas = null, filtros = [], codificacao, incluirIdentificacao = false } = opcoes;
+  // Parquet, Stata e RDS são sempre para análise: nomes de coluna do SINAN e idade_anos.
+  const tipada = saida in TIPOS_DE_ARQUIVO;
+  const formatoAnalise = tipada || (opcoes.formatoAnalise ?? false);
   // No formato para análise o cabeçalho tem uma linha só, para ser lido direto pelo R.
   const cabecalhoOriginal = !formatoAnalise && (opcoes.cabecalhoOriginal ?? false);
   const formato = detectarFormato(nomeArquivo, bytes);
   const dec = criarDecodificador(dic, tabelas, { manterOriginais, colunas, filtros, formatoAnalise, incluirIdentificacao });
   const base = nomeBase(dic, agora);
 
-  const principal = { nome: `${base}.${saida}`, tipo: saida === 'csv' ? MIME_CSV : MIME_XLSX };
+  const principal = { nome: `${base}.${saida}`, tipo: saida === 'csv' ? MIME_CSV : TIPOS_DE_ARQUIVO[saida] ?? MIME_XLSX };
   principal.destino = criarDestino(principal.nome, principal.tipo);
   const planilha = saida === 'xlsx' ? criarPlanilhaEmFluxo(principal.destino.escrever) : null;
   const csv = saida === 'csv' ? criarCsvEmFluxo(principal.destino.escrever, { analise: formatoAnalise }) : null;
+  let parquet = null;
+  let coletor = null;
+  let infoTipada = { datasInvalidas: 0, textosCortados: 0 };
 
   let estilosBase = null;
   let ehData = null;
@@ -146,9 +169,16 @@ export function processar({ bytes, nomeArquivo, dic, tabelas, opcoes = {}, versa
         });
         planilha.linha(colunasSaida.map((c) => c.cabecalho), ESTILO.cabecalho);
         if (cabecalhoOriginal) planilha.linha(colunasSaida.map((c) => c.original), ESTILO.cabecalhoOriginal);
-      } else {
+      } else if (csv) {
         csv.linha(colunasSaida.map((c) => c.cabecalho));
         if (cabecalhoOriginal) csv.linha(colunasSaida.map((c) => c.original));
+      } else if (saida === 'parquet') {
+        parquet = criarParquetEmFluxo(colunasSaida, principal.destino.escrever, {
+          criadoPor: `Decodificador de notificações do SINAN ${versaoFerramenta}`,
+          metadados: [{ key: 'dicionario', value: `${dic.agravo.nome} – ${dic.versao}` }],
+        });
+      } else {
+        coletor = criarColetor(colunasSaida);
       }
     },
     aoRegistro(valores) {
@@ -163,12 +193,30 @@ export function processar({ bytes, nomeArquivo, dic, tabelas, opcoes = {}, versa
           for (const k of r.alertas) estilos[k] = ESTILO.destaque;
         }
         planilha.linha(r.valores, estilos);
-      } else {
+      } else if (csv) {
         csv.linha(r.valores, ehData);
+      } else if (parquet) {
+        parquet.linha(r.valores);
+      } else {
+        coletor.linha(r.valores);
       }
     },
     aoProgresso: aoProgresso ? (f) => aoProgresso(f, lidos) : undefined,
   });
+
+  // Parquet já foi gravado em fluxo; Stata e RDS são gravados agora, com tudo coletado.
+  if (parquet) {
+    infoTipada = { ...infoTipada, ...parquet.finalizar() };
+  } else if (coletor) {
+    aoProgresso?.(1, lidos);
+    const tabela = coletor.concluir();
+    infoTipada.datasInvalidas = tabela.datasInvalidas;
+    if (saida === 'dta') {
+      Object.assign(infoTipada, gravarDta(tabela, principal.destino.escrever, { titulo: `${dic.agravo.nome} – Decodificador do SINAN`, agora }));
+    } else {
+      gravarRds(tabela, principal.destino.escrever);
+    }
+  }
 
   dec.concluirConferencia();
   const inconsistencias = dec.listarInconsistencias();
@@ -180,10 +228,16 @@ export function processar({ bytes, nomeArquivo, dic, tabelas, opcoes = {}, versa
     ['Filtros aplicados', descreverFiltros(filtros, dic)],
     ['Registros incluídos na planilha', incluidos],
     ['Colunas na planilha', colunasSaida.length],
+    ['Formato da saída', NOMES_SAIDA[saida]],
     ['Colunas originais mantidas ao lado das traduzidas', manterOriginais ? 'Sim' : 'Não'],
     ['Formato para análise (R, Stata, Python)', formatoAnalise
       ? 'Sim: nomes de coluna do SINAN em minúsculas (código original em <nome>_cod); idade_anos em anos completos (menor de 1 ano = 0; idade inválida ou implausível fica vazia). O nome legível de cada coluna está na aba Dicionário usado.'
       : 'Não'],
+    ...(tipada ? [
+      ['Tipos das colunas', 'Categorias (códigos traduzidos) como fator no R e rótulos de valor no Stata; datas como data; idade_anos como número; as demais colunas como texto. O nome legível de cada coluna vai junto no arquivo.'],
+      ['Datas impossíveis ou inválidas deixadas vazias (o valor original está na aba Inconsistências)', infoTipada.datasInvalidas],
+      ...(saida === 'dta' ? [['Textos com mais de 2.045 bytes cortados (limite do Stata)', infoTipada.textosCortados]] : []),
+    ] : []),
     ['Valores só com asteriscos tratados como campo em branco', dec.contarAsteriscos()],
     ['Valores só com bytes nulos (campo vazio gravado com o código 0) tratados como campo em branco', dec.contarNulos()],
     ['Textos livres com acentos estragados consertados', dec.contarAcentos()],
@@ -204,7 +258,7 @@ export function processar({ bytes, nomeArquivo, dic, tabelas, opcoes = {}, versa
     escreverAbasDeApoio(planilha, { dic, tabelas, inconsistencias, resumo });
     planilha.finalizar();
   } else {
-    csv.finalizar();
+    csv?.finalizar();
     const apoio = { nome: `${base}_apoio.xlsx`, tipo: MIME_XLSX };
     apoio.destino = criarDestino(apoio.nome, apoio.tipo);
     const planilhaApoio = criarPlanilhaEmFluxo(apoio.destino.escrever);

@@ -111,7 +111,7 @@
     <li>Não é preciso instalar nada. Depois de baixado, o programa funciona sem internet.</li>
   </ul>
   <h3>Agravos disponíveis nesta versão</h3>
-  <p>São 28 agravos. Cada um tem o seu dicionário, conferido linha por linha pelo autor contra os documentos oficiais. A sigla é a que aparece no nome do arquivo do DATASUS. Os grupos são os mesmos dos botões da tela do programa.</p>
+  <p>São 30 agravos. Cada um tem o seu dicionário, conferido linha por linha pelo autor contra os documentos oficiais. A sigla é a que aparece no nome do arquivo do DATASUS. Os grupos são os mesmos da lista de agravos da tela do programa.</p>
   <table class="simples agravos">
     <tr><th>Agravo</th><th>Sigla no DATASUS</th><th>Exemplo de arquivo</th></tr>
     <tr><th colspan="3" class="grupo">Arboviroses</th></tr>
@@ -147,6 +147,9 @@
     <tr><td>Hanseníase</td><td>HANS</td><td><code>HANSBR25.dbc</code></td></tr>
     <tr><td>Tétano acidental</td><td>TETA</td><td><code>TETABR25.dbc</code></td></tr>
     <tr><td>Tétano neonatal</td><td>TETN</td><td><code>TETNBR25.dbc</code></td></tr>
+    <tr><th colspan="3" class="grupo">Doenças imunopreveníveis</th></tr>
+    <tr><td>Doenças exantemáticas (sarampo e rubéola)</td><td>EXAN</td><td><code>EXANBR24.dbc</code></td></tr>
+    <tr><td>Coqueluche</td><td>COQU</td><td><code>COQUBR24.dbc</code></td></tr>
     <tr><th colspan="3" class="grupo">Violência e surtos</th></tr>
     <tr><td>Violência interpessoal/autoprovocada</td><td>VIOL</td><td><code>VIOLBR25.dbc</code></td></tr>
     <tr><td>Surto de doenças transmitidas por alimentos (DTA)</td><td>SDTA</td><td><code>SDTABR25.dbc</code></td></tr>
@@ -285,6 +288,13 @@
     <li><b>Planilha Excel (.xlsx)</b>: uma planilha com as abas Dados, Inconsistências, Dicionário usado e Resumo (seção 6).</li>
     <li><b>CSV</b>: um arquivo de texto com os dados, para arquivos muito grandes. Vem com ponto e vírgula entre as colunas e datas em dd/mm/aaaa, e abre direto no Excel em português. As abas de apoio (Inconsistências, Dicionário usado e Resumo) vêm num segundo arquivo, do Excel, com o mesmo nome terminado em <code>_apoio</code>.</li>
   </ul>
+  <p><b>Para análise em R, Python ou Stata</b>, há três formatos que já saem prontos, com cada coluna no tipo certo:</p>
+  <ul>
+    <li><b>Parquet (.parquet)</b>: abre no R (pacotes arrow ou nanoparquet), no Python (pandas ou polars) e em outros programas. É o formato mais indicado para arquivos grandes: fica muito menor que o CSV e abre rápido.</li>
+    <li><b>Stata (.dta)</b>: abre no Stata e também no R (pacote haven) e no Python (pandas). As categorias vêm com o código e o rótulo juntos, como o Stata trabalha.</li>
+    <li><b>RDS (.rds) (só roda no R)</b>: abre com <code>readRDS("arquivo.rds")</code>, já como tabela do R.</li>
+  </ul>
+  <p>Nesses três formatos, as categorias saem traduzidas (no R, como fator, com as opções na ordem do dicionário), as datas saem como datas e a idade sai também em anos (coluna <code>idade_anos</code>). Os nomes das colunas são os do SINAN em minúsculas, e o nome legível de cada coluna vai junto no arquivo. Uma data impossível (como 30/02) fica vazia; o valor original aparece na aba Inconsistências. As abas de apoio vêm num Excel separado, como no CSV.</p>
   <p>Embaixo, o programa mostra quantas notificações vão para a planilha. Com o filtro de UF, o número é exato. Com os filtros de município ou período, ele mostra o máximo possível, porque o número exato só se sabe no processamento. Acima de 300 mil notificações, ele avisa que a planilha do Excel fica pesada. Acima do limite do Excel (1.048.576 linhas), a opção Excel fica bloqueada e o CSV é escolhido sozinho.</p>
   <figure>
     <img class="media" src="{{img:programa-3-saida}}">
@@ -372,7 +382,11 @@
   <p>Veja a aba Inconsistências. Se o mesmo código aparece muitas vezes, pode ser um código novo que o dicionário oficial ainda não tem, ou um arquivo de período diferente do previsto no dicionário. O valor original nunca é perdido.</p>
 
   <h2 style="margin-top:8mm">8. Para usar no R, Stata ou Python</h2>
-  <p>Marque <b>Formato para análise (R, Stata, Python)</b> antes de processar. Com essa opção:</p>
+  <p>O caminho mais simples é escolher, no passo 3.3, um dos arquivos para análise (Parquet, Stata ou RDS). Eles já vêm com as colunas no tipo certo e abrem com um comando:</p>
+  <p><code>dados &lt;- arrow::read_parquet("arquivo.parquet")</code> (R; no Python, <code>pandas.read_parquet</code>)<br>
+  <code>dados &lt;- haven::read_dta("arquivo.dta")</code> (R; no Python, <code>pandas.read_stata</code>)<br>
+  <code>dados &lt;- readRDS("arquivo.rds")</code> (só no R)</p>
+  <p>Para usar Excel ou CSV, marque <b>Formato para análise (R, Stata, Python)</b> antes de processar. Com essa opção (que vale sempre nos três formatos acima):</p>
   <ul>
     <li>as colunas usam o nome do SINAN em minúsculas (<code>cs_sexo</code>, <code>dt_notific</code>), e o código original fica em <code>&lt;nome&gt;_cod</code> (<code>cs_sexo_cod</code>);</li>
     <li>a coluna <code>idade_anos</code> traz a idade em anos completos, como número (menor de 1 ano vale 0; idade inválida ou implausível fica vazia);</li>

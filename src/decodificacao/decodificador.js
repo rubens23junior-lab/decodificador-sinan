@@ -268,6 +268,25 @@ export function criarDecodificador(dic, tabelas, opcoes = {}) {
     item.quantidade++;
   }
 
+  /**
+   * Tipo do dado para as saídas com tipos (Parquet, Stata e RDS): "categoria"
+   * (códigos traduzidos; "niveis" traz os rótulos na ordem do dicionário), "data",
+   * "numero" ou "texto". Colunas "numero" do dicionário ficam como texto, porque
+   * podem ter zeros à esquerda ou valores que não são números, e nada pode se perder.
+   */
+  function tipoDoDado(col) {
+    const rotulo = col.rotulo;
+    if (col.tipo === 'data') return { dado: 'data', rotulo };
+    if (col.tipo === 'categorico') {
+      if (col.texto_livre) return { dado: 'texto', rotulo };
+      const niveis = [];
+      for (const cat of col.lista ? listas[col.lista] : col.categorias) if (!niveis.includes(cat.rotulo)) niveis.push(cat.rotulo);
+      return { dado: 'categoria', rotulo, niveis, codigos: col.lista ? listas[col.lista] : col.categorias };
+    }
+    if (TIPOS_TRADUZIDOS.has(col.tipo)) return { dado: 'categoria', rotulo };
+    return { dado: 'texto', rotulo };
+  }
+
   let plano = null;
   let conferirAgravo = () => {};
   let filtrosIndexados = [];
@@ -301,20 +320,24 @@ export function criarDecodificador(dic, tabelas, opcoes = {}) {
       const col = porNome.get(nome);
       if (!col) {
         const cabecalho = formatoAnalise ? nomeAnalise(nomesArquivo[i]) : nomesArquivo[i];
-        if (querida(nome)) saida.push({ cabecalho, original: nomesArquivo[i], tipoCelula: TIPO_CELULA.texto, origem: i, semDicionario: true });
+        if (querida(nome)) saida.push({ cabecalho, original: nomesArquivo[i], tipoCelula: TIPO_CELULA.texto, origem: i, semDicionario: true, dado: 'texto', rotulo: nomesArquivo[i] });
       } else if (querida(nome)) {
         const traduz = tradutor(col);
         const tipoCelula = col.tipo === 'data' ? TIPO_CELULA.data : TIPO_CELULA.texto;
-        saida.push({ cabecalho: formatoAnalise ? nomeAnalise(col.nome) : col.rotulo, original: col.nome, tipoCelula, origem: i, traduz, coluna: col.nome });
+        saida.push({
+          cabecalho: formatoAnalise ? nomeAnalise(col.nome) : col.rotulo, original: col.nome, tipoCelula, origem: i, traduz, coluna: col.nome,
+          ...tipoDoDado(col),
+        });
         if (manterOriginais && TIPOS_TRADUZIDOS.has(col.tipo)) {
           const cabecalho = formatoAnalise ? `${nomeAnalise(col.nome)}_cod` : col.nome;
-          saida.push({ cabecalho, original: `${col.nome} (código)`, tipoCelula: TIPO_CELULA.texto, origem: i });
+          saida.push({ cabecalho, original: `${col.nome} (código)`, tipoCelula: TIPO_CELULA.texto, origem: i, dado: 'texto', rotulo: `${col.rotulo} (código)` });
         }
         // Idade em anos completos, numérica; os problemas da idade já são
         // contados na coluna traduzida, então aqui só fica vazio.
         if (formatoAnalise && col.tipo === 'idade') {
           saida.push({
             cabecalho: 'idade_anos', original: `idade_anos (calculada de ${col.nome})`, tipoCelula: TIPO_CELULA.numero, origem: i,
+            dado: 'numero', rotulo: `Idade em anos completos (calculada de ${col.nome})`,
             traduz: (v) => ({ valor: idadeEmAnos(v, col.unidades) }),
           });
         }
@@ -373,6 +396,9 @@ export function criarDecodificador(dic, tabelas, opcoes = {}) {
         saida.push({
           cabecalho: formatoAnalise ? nomeAnalise(d.nome) : d.rotulo, original: `${d.nome} (calculada de ${d.de}${iOrigem2 >= 0 ? ` e ${d.e.coluna}` : ''})`, tipoCelula: TIPO_CELULA.texto, origem: iOrigem, coluna: d.nome,
           traduz, ...(iOrigem2 >= 0 ? { origem2: iOrigem2 } : {}),
+          // Semana epidemiológica (AAAASS) e código recuperado ficam como texto; as demais são categorias.
+          dado: d.calculo === 'semana_epidemiologica' || d.calculo === 'codigo_com_ponto_vezes_100' ? 'texto' : 'categoria',
+          rotulo: d.rotulo,
         });
       }
     });
@@ -389,7 +415,7 @@ export function criarDecodificador(dic, tabelas, opcoes = {}) {
       if (!porNome.has(n)) registrar(n, '(coluna inteira)', 'Coluna sem tradução no dicionário');
     }
     plano = saida;
-    return saida.map(({ cabecalho, original, tipoCelula }) => ({ cabecalho, original, tipoCelula }));
+    return saida.map(({ cabecalho, original, tipoCelula, dado, rotulo, niveis, codigos }) => ({ cabecalho, original, tipoCelula, dado, rotulo, niveis, codigos }));
   }
 
   /** Data em AAAAMMDD para comparar períodos (ou null se não for data válida). */

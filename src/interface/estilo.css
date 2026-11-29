@@ -187,3 +187,5 @@ footer { color: var(--suave); font-size: 0.85rem; padding-bottom: 24px; }
 .lista-agravos .opcao-agravo:hover, .lista-agravos .opcao-agravo.destacada { background: var(--destaque-suave); }
 .lista-agravos .opcao-agravo[aria-selected="true"] { font-weight: 600; color: var(--destaque); }
 .lista-agravos .sem-resultado { padding: 8px 12px; color: var(--suave); }
+
+.subtitulo-saida { margin-top: 12px; font-weight: 600; color: var(--texto, inherit); }

@@ -1,6 +1,6 @@
 DECODIFICADOR DE NOTIFICAÇÕES DO SINAN
 ======================================
-Versão 1.1.2 (24/11/2026). Autor: Rubens Araujo da Silva Junior.
+Versão 1.2.0 (29/11/2026). Autor: Rubens Araujo da Silva Junior.
 
 O que é
 -------
@@ -34,7 +34,7 @@ Como usar
 1. Escolha o agravo no campo "Agravo do arquivo": digite parte do nome
    (por exemplo "sif" ou "hiv"; não precisa de acento) ou clique no campo
    para ver a lista inteira, separada por grupo. Clique no agravo (ou use
-   as setas e a tecla Enter). São 28 agravos; veja "Agravos disponíveis",
+   as setas e a tecla Enter). São 30 agravos; veja "Agravos disponíveis",
    abaixo.
 2. Escolha o arquivo: clique em "Escolher arquivo" ou arraste o arquivo para a
    área indicada. Formatos aceitos:
@@ -54,7 +54,9 @@ Como usar
        Desmarcada (padrão), a planilha sai sem esses dados. Marque só se
        precisar deles, por exemplo para uma investigação ou ação no
        território.
-     - Formato: Excel ou CSV.
+     - Formato: Excel, CSV ou, para análise em R, Python ou Stata, um
+       arquivo já com os tipos certos: Parquet (.parquet), Stata (.dta)
+       ou RDS (.rds, só roda no R). Veja a seção "Usar no R".
 5. Clique em "Processar e baixar a planilha", na barra fixa no pé da tela.
    O arquivo vai para a pasta de downloads do navegador.
 
@@ -62,7 +64,8 @@ Como usar
 Agravos disponíveis
 -------------------
 Acidentes por animais peçonhentos; Atendimento antirrábico humano;
-Chikungunya; Dengue; Doença de Chagas aguda; Febre maculosa; Hanseníase;
+Chikungunya; Coqueluche; Dengue; Doença de Chagas aguda; Doenças
+exantemáticas (sarampo e rubéola); Febre maculosa; Hanseníase;
 Hepatites virais; HIV em adulto; HIV em criança; HIV em criança exposta;
 HIV em gestante; Leishmaniose Tegumentar Americana; Leishmaniose Visceral;
 Leptospirose; Malária; Meningite; Sífilis adquirida; Sífilis congênita;
@@ -98,7 +101,22 @@ A planilha gerada
 
 Usar no R (ou Stata, Python)
 ----------------------------
-Marque "Formato para análise (R, Stata, Python)" antes de processar. Assim:
+O mais prático é escolher, em "Formato da saída", um dos arquivos para
+análise. Eles já vêm com as categorias traduzidas (fator no R, rótulos de
+valor no Stata), as datas como datas e a idade em anos (idade_anos):
+
+  # Parquet (R e Python; o mais indicado para arquivos grandes)
+  dados <- arrow::read_parquet("arquivo.parquet")
+  # Stata (.dta), também no R
+  dados <- haven::read_dta("arquivo.dta")
+  # RDS (só no R)
+  dados <- readRDS("arquivo.rds")
+
+No Python: pandas.read_parquet("arquivo.parquet") ou
+pandas.read_stata("arquivo.dta").
+
+Para usar Excel ou CSV no R, marque "Formato para análise (R, Stata,
+Python)" antes de processar. Assim:
   - as colunas usam o nome do SINAN em minúsculas (cs_sexo, dt_notific...),
     com o código original ao lado em <nome>_cod (cs_sexo_cod);
   - a coluna idade_anos traz a idade em anos completos, como número
@@ -165,5 +183,6 @@ usar, copiar, estudar e modificar a ferramenta; quem distribuir uma versão
 modificada precisa manter este aviso e liberar o código dessa versão sob a
 mesma licença. O texto completo está no arquivo LICENSE, nesta pasta.
 
-Inclui a biblioteca fflate (licença MIT) e uma adaptação do blast.c, de Mark
-Adler (licença zlib).
+Inclui as bibliotecas fflate, hyparquet e hyparquet-writer (licença MIT; os
+textos das licenças estão em LICENCAS-DE-TERCEIROS.txt) e uma adaptação do
+blast.c, de Mark Adler (licença zlib).

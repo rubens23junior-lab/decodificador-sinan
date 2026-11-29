@@ -8,6 +8,8 @@ import { agruparAgravos } from './grupos.js';
 const VERSAO = __VERSAO__;
 const LIMITE_EXCEL = 1048574; // linhas de dados (o Excel aceita 1.048.576 contando o cabeçalho)
 const RECOMENDADO_EXCEL = 300000;
+const SAIDAS_TIPADAS = new Set(['parquet', 'dta', 'rds']);
+const LIMITE_MEMORIA_TIPADA = 2000000; // acima disso, avisar que Stata e RDS podem ficar sem memória (testado: 1,64 milhão de notificações da dengue 2025 em 2 min no Edge)
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('pt-BR');
@@ -199,6 +201,7 @@ function iniciar() {
     $('cabecalho-original').disabled = e.target.checked;
     if (e.target.checked) $('cabecalho-original').checked = false;
   });
+  for (const r of document.querySelectorAll('input[name="saida"]')) r.addEventListener('change', atualizarSaida);
   $('processar').addEventListener('click', processar);
   $('cancelar').addEventListener('click', cancelar);
 }
@@ -394,6 +397,28 @@ function filtrosEscolhidos() {
   return filtros;
 }
 
+/**
+ * Parquet, Stata e RDS são sempre no formato para análise: a caixa fica marcada
+ * e travada enquanto um deles estiver escolhido, e volta como estava depois.
+ */
+function atualizarSaida() {
+  const saida = document.querySelector('input[name="saida"]:checked').value;
+  const tipada = SAIDAS_TIPADAS.has(saida);
+  const caixa = $('formato-analise');
+  if (tipada && !caixa.disabled) {
+    estado.analiseAntes = caixa.checked;
+    caixa.checked = true;
+    caixa.disabled = true;
+  } else if (!tipada && caixa.disabled) {
+    caixa.disabled = false;
+    caixa.checked = Boolean(estado.analiseAntes);
+  }
+  $('cabecalho-original').disabled = caixa.checked;
+  if (caixa.checked) $('cabecalho-original').checked = false;
+  $('texto-saida-tipada').hidden = !tipada;
+  atualizarEstimativa();
+}
+
 function atualizarEstimativa() {
   if (!estado.analise) return;
   const uf = $('filtro-uf').value;
@@ -405,12 +430,23 @@ function atualizarEstimativa() {
   p.className = 'detalhe';
   radioExcel.disabled = false;
   if (base > LIMITE_EXCEL && !outros) {
-    texto += 'É mais do que o Excel aceita (1.048.576 linhas): use filtros ou a saída em CSV.';
     radioExcel.disabled = true;
-    document.querySelector('input[name="saida"][value="csv"]').checked = true;
+    if (radioExcel.checked) {
+      document.querySelector('input[name="saida"][value="csv"]').checked = true;
+      atualizarSaida();
+      return;
+    }
+  }
+  const saida = document.querySelector('input[name="saida"]:checked').value;
+  if (base > LIMITE_EXCEL && !outros) {
+    texto += 'É mais do que o Excel aceita (1.048.576 linhas): use filtros ou outro formato (CSV, Parquet, Stata ou RDS).';
     p.className = 'atencao';
-  } else if (base > RECOMENDADO_EXCEL) {
-    texto += 'Acima de 300 mil, a planilha Excel fica pesada para abrir (vários minutos). Recomenda-se filtrar ou usar CSV.';
+  } else if (saida === 'xlsx' && base > RECOMENDADO_EXCEL) {
+    texto += 'Acima de 300 mil, a planilha Excel fica pesada para abrir (vários minutos). Recomenda-se filtrar ou usar outro formato (CSV ou Parquet).';
+    p.className = 'atencao';
+  }
+  if ((saida === 'dta' || saida === 'rds') && base > LIMITE_MEMORIA_TIPADA) {
+    texto += ' Nos formatos Stata e RDS o arquivo é montado inteiro na memória antes de ser gravado: com tantas notificações, o computador pode ficar sem memória. Se isso acontecer, filtre ou use o Parquet, que é gravado aos poucos.';
     p.className = 'atencao';
   }
   p.textContent = texto;

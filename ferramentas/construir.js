@@ -145,6 +145,19 @@ mkdirSync(join(pasta, 'exemplos'), { recursive: true });
 writeFileSync(join(pasta, 'index.html'), pagina);
 copyFileSync(join(raiz, 'docs', 'LEIA-ME.txt'), join(pasta, 'LEIA-ME.txt'));
 copyFileSync(join(raiz, 'LICENSE'), join(pasta, 'LICENSE'));
+// Licenças das bibliotecas incluídas no pacote (MIT pede que o aviso acompanhe as cópias).
+const terceiros = ['fflate', 'hyparquet', 'hyparquet-writer'].map((p) => {
+  const pj = JSON.parse(readFileSync(join(raiz, 'node_modules', p, 'package.json'), 'utf8'));
+  const repo = typeof pj.repository === 'string' ? pj.repository : pj.repository?.url ?? '';
+  const autor = typeof pj.author === 'string' ? pj.author.replace(/\s*<[^>]*>/, '') : pj.author?.name ?? '';
+  const licenca = readFileSync(join(raiz, 'node_modules', p, 'LICENSE'), 'utf8').trim();
+  return [`${p} ${pj.version} – ${autor} – licença ${pj.license}`, repo.replace(/^git\+/, ''), '', licenca, ''].join('\r\n');
+});
+const separador = '\r\n----------------------------------------------\r\n\r\n';
+const textoTerceiros = ['Bibliotecas de terceiros incluídas no programa', '==============================================', '', ''].join('\r\n')
+  + terceiros.join(separador) + separador
+  + 'O programa também inclui uma adaptação do blast.c, de Mark Adler (licença zlib); o aviso original está no próprio código.\r\n';
+writeFileSync(join(pasta, 'LICENCAS-DE-TERCEIROS.txt'), textoTerceiros);
 // Guia ilustrado em PDF (gerado por ferramentas/gerar-guia.js)
 const guia = join(raiz, 'docs', 'guia-de-uso.pdf');
 if (existsSync(guia)) copyFileSync(guia, join(pasta, 'guia-de-uso.pdf'));
@@ -156,6 +169,7 @@ const arquivosZip = [
   { nome: 'decodificador-sinan/index.html', conteudo: pagina },
   { nome: 'decodificador-sinan/LEIA-ME.txt', conteudo: readFileSync(join(pasta, 'LEIA-ME.txt')) },
   { nome: 'decodificador-sinan/LICENSE', conteudo: readFileSync(join(pasta, 'LICENSE')) },
+  { nome: 'decodificador-sinan/LICENCAS-DE-TERCEIROS.txt', conteudo: readFileSync(join(pasta, 'LICENCAS-DE-TERCEIROS.txt')) },
   ...(existsSync(guia) ? [{ nome: 'decodificador-sinan/guia-de-uso.pdf', conteudo: readFileSync(guia) }] : []),
   ...exemplos.map((e) => ({ nome: `decodificador-sinan/exemplos/${e}`, conteudo: readFileSync(join(pastaExemplos, e)) })),
 ];

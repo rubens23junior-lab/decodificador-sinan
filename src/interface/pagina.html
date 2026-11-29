@@ -113,6 +113,11 @@
       <legend>Formato da saída</legend>
       <label><input type="radio" name="saida" value="xlsx" checked> Planilha Excel (.xlsx)</label>
       <label><input type="radio" name="saida" value="csv"> CSV (para arquivos muito grandes; as abas de apoio vêm num Excel separado)</label>
+      <p class="detalhe subtitulo-saida">Para análise em R, Python ou Stata (arquivo pronto, com as colunas já no tipo certo):</p>
+      <label><input type="radio" name="saida" value="parquet"> Parquet (.parquet): R, Python e outros programas; pequeno e rápido de abrir</label>
+      <label><input type="radio" name="saida" value="dta"> Stata (.dta): também abre no R e no Python</label>
+      <label><input type="radio" name="saida" value="rds"> RDS (.rds) (só roda no R)</label>
+      <p id="texto-saida-tipada" class="detalhe" hidden>Nesses formatos, as categorias saem traduzidas (fator no R, rótulos de valor no Stata), as datas como datas e a idade também em anos (idade_anos), com os nomes de coluna do SINAN em minúsculas. As abas de apoio (Inconsistências, Dicionário usado e Resumo) vêm num Excel separado.</p>
       <p id="estimativa" class="detalhe"></p>
     </fieldset>
   </section>

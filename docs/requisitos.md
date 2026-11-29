@@ -107,6 +107,12 @@ Alguns campos não são uma simples troca de código por rótulo. Cada regra esp
   - coluna numérica `idade_anos`, em anos completos: menor de 1 ano vale 0, e idade inválida ou implausível fica vazia;
   - cabeçalho de uma linha só;
   - no CSV: UTF-8 sem BOM, vírgula como separador, ponto decimal e datas aaaa-mm-dd.
+- **Arquivos prontos para análise, com tipos** (decisão do Rubens em 26/11/2026, versão 1.2.0): além de Excel e CSV, o usuário escolhe a saída em:
+  - **Parquet** (`.parquet`): para R (arrow, nanoparquet), Python (pandas, polars) e outros programas; gravado em blocos, sem precisar do arquivo inteiro na memória;
+  - **Stata** (`.dta`, formato 118): também abre no R (haven) e no Python (pandas); as categorias viram números com rótulos de valor, usando o código do dicionário quando ele é inteiro;
+  - **RDS** (`.rds`), com o aviso "(só roda no R)": data.frame com fator, Date, número e texto.
+
+  Nesses três formatos os dados já saem decodificados e tratados: o formato para análise vale sempre (nomes do SINAN em minúsculas e `idade_anos`); as categorias saem traduzidas, com os níveis na ordem do dicionário; as datas saem como datas (data impossível fica vazia, e o valor original continua na aba Inconsistências); as colunas do tipo número do dicionário ficam como texto, para não perder zeros à esquerda nem valores fora do padrão; o nome legível de cada coluna vai junto no arquivo. As abas de apoio vêm num Excel separado, como no CSV. Tudo é gravado no navegador, sem rede: a biblioteca do Parquet (hyparquet-writer, licença MIT) vai dentro do pacote, e o Stata e o RDS são gravados por código próprio do programa.
 
 ## 7. Saída
 

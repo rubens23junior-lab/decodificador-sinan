@@ -16,6 +16,7 @@ export const GRUPOS_AGRAVOS = [
     nome: 'Hepatites, meningite, tuberculose, hanseníase e tétano',
     agravos: ['hepatites-virais', 'meningite', 'tuberculose', 'hanseniase', 'tetano-acidental', 'tetano-neonatal'],
   },
+  { nome: 'Doenças imunopreveníveis', agravos: ['exantematicas', 'coqueluche'] },
   { nome: 'Violência e surtos', agravos: ['violencia', 'surto-dta'] },
 ];
 

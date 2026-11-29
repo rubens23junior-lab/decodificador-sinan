@@ -2,7 +2,7 @@
 // para testes com arquivos reais. A saída vai para dados_publicos/saida/,
 // que fica fora do Git.
 //
-// Uso: node ferramentas/decodificar.js <arquivo> [--agravo dengue] [--saida xlsx|csv]
+// Uso: node ferramentas/decodificar.js <arquivo> [--agravo dengue] [--saida xlsx|csv|parquet|dta|rds]
 //        [--uf 33] [--de AAAAMMDD] [--ate AAAAMMDD] [--sem-originais] [--cabecalho-original] [--analise]
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -19,7 +19,7 @@ const opcao = (nome) => {
 };
 const caminho = args[0];
 if (!caminho || caminho.startsWith('--')) {
-  console.error('Uso: node ferramentas/decodificar.js <arquivo> [--agravo dengue] [--saida xlsx|csv] [--uf 33] [--de AAAAMMDD] [--ate AAAAMMDD] [--sem-originais] [--cabecalho-original] [--analise]');
+  console.error('Uso: node ferramentas/decodificar.js <arquivo> [--agravo dengue] [--saida xlsx|csv|parquet|dta|rds] [--uf 33] [--de AAAAMMDD] [--ate AAAAMMDD] [--sem-originais] [--cabecalho-original] [--analise]');
   process.exit(1);
 }
 
